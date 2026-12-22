@@ -21,6 +21,7 @@ description: Convert an arXiv paper to Markdown for reading or implementation re
    - `--output-dir`: Directory where `{SAFE_ID}/{SAFE_ID}.md` will be created. **Default: current working directory** (not a `papers/` subdirectory).
      `{SAFE_ID}`, here and below, is `ARXIV_ID` with `/` replaced by `_`, as in `hep-th/9711200` → `hep-th_9711200`. A new-style ID contains no `/`, so it is used unchanged.
    - Use absolute paths to control output location precisely.
+   - For several papers, run `convert-paper` one at a time, never in parallel, and wait 3 seconds between runs: each run sends a request to the arXiv API, which allows one request every three seconds over a single connection.
 
    `convert-paper` does the metadata lookup, downloads, extraction, and directory creation itself; do not run curl, tar, or mkdir for them.
 
