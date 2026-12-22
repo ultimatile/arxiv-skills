@@ -11,6 +11,8 @@ Lightweight scripts for querying the arXiv API directly via `arxiv.py`.
 
 In the commands below, `SKILL_DIR` is a placeholder, not a shell variable: replace it with the absolute path of the directory this SKILL.md is in. Keep the double quotes around the path, so a path containing spaces stays one argument. `--no-project` keeps uv from building the environment from a project in your working directory. The commands then run from any working directory.
 
+For several lookups, run the scripts one at a time, never in parallel, and wait 3 seconds between runs: each run sends a request to the arXiv API, which allows one request every three seconds over a single connection.
+
 ### Get Journal DOI from arXiv ID
 
 ```bash
