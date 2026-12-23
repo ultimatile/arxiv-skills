@@ -1,4 +1,4 @@
-"""``get_doi.py``'s output for each answer the arXiv API gives.
+"""``get_doi.py``'s output for the entries the arXiv API returns, and for bad arguments.
 
 Run from the repository root:
 

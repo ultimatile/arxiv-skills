@@ -23,7 +23,7 @@ def get_dois(arxiv_ids: list[str]) -> dict[str, str | None]:
     """
     sent = {given: _SUBJECT_CLASS.sub("", given) for given in arxiv_ids}
     # max_results defaults to 100, which would drop the rest without an error.
-    search = arxiv.Search(id_list=list(dict.fromkeys(sent.values())), max_results=None)
+    search = arxiv.Search(id_list=list(sent.values()), max_results=None)
     # Entries come back in an order of the API's own, each with its version.
     dois: dict[str, str | None] = {}
     latest: dict[str, int] = {}
