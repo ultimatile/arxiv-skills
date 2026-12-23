@@ -31,7 +31,7 @@ Lightweight scripts for querying the arXiv API directly — get journal DOIs fro
 
 **Capabilities:**
 
-- Get journal DOI from an arXiv ID (`get_doi.py`)
+- Get journal DOIs from one or more arXiv IDs (`get_doi.py`)
 - Search arXiv by title, author, abstract, or category (`search_id.py`)
 - Supports arXiv API field prefixes (`ti:`, `au:`, `abs:`, `cat:`) and boolean operators
 

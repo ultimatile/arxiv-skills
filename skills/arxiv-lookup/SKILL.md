@@ -11,15 +11,17 @@ Lightweight scripts for querying the arXiv API directly via `arxiv.py`.
 
 In the commands below, `SKILL_DIR` is a placeholder, not a shell variable: replace it with the absolute path of the directory this SKILL.md is in. Keep the double quotes around the path, so a path containing spaces stays one argument. `--no-project` keeps uv from building the environment from a project in your working directory. The commands then run from any working directory.
 
-For several lookups, run the scripts one at a time, never in parallel, and wait 3 seconds between runs: each run sends a request to the arXiv API, which allows one request every three seconds over a single connection.
+When you run these scripts more than once, run them one at a time, never in parallel, and wait 3 seconds between runs: they send requests to the arXiv API, which allows one request every three seconds over a single connection.
 
-### Get Journal DOI from arXiv ID
+### Get Journal DOIs from arXiv IDs
 
 ```bash
-uv run --no-project --with arxiv "SKILL_DIR/scripts/get_doi.py" <arxiv_id>
+uv run --no-project --with arxiv "SKILL_DIR/scripts/get_doi.py" <arxiv_id> [<arxiv_id> ...]
 ```
 
-- Returns the journal DOI if available (exit 0), or exits with error (exit 1) if not found
+- For the DOIs of several papers, pass all their IDs to one run
+- With one ID: prints the journal DOI (exit 0), or an error on stderr (exit 1) if there is none
+- With several IDs: prints one `arxiv_id\tdoi` line per ID, in the order given. The DOI is empty if the paper has none or was not found, and each paper not found is named on stderr. Exits 1 if any DOI is empty; the DOIs printed are still valid
 - This is the **journal-assigned DOI**, not the arXiv-assigned DOI (`10.48550/arXiv.{id}`)
 - arXiv-assigned DOI can be constructed mechanically: `10.48550/arXiv.<id>` — no API call needed
 
