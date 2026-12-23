@@ -15,8 +15,7 @@ _ARXIV_ID = re.compile(
 # The API finds "math.GT/0309136" only as "math/0309136".
 _SUBJECT_CLASS = re.compile(r"\.[A-Za-z-]+(?=/)")
 
-# The IDs go into the URL, and the API rejects a URL with 330 of them. 100 is
-# also where arxiv.Search stops returning results by default.
+# The IDs go into the URL, and the API rejects a URL with 330 of them.
 _IDS_PER_REQUEST = 100
 
 
@@ -26,14 +25,17 @@ def get_dois(arxiv_ids: list[str]) -> dict[str, str | None]:
     An ID without a version gets the DOI of the latest version returned.
     """
     sent = {given: _SUBJECT_CLASS.sub("", given) for given in arxiv_ids}
-    ids = list(sent.values())
+    ids = list(dict.fromkeys(sent.values()))
     # One client for all requests, since it is what spaces them 3 seconds apart.
     client = arxiv.Client()
     # Entries come back in an order of the API's own, each with its version.
     dois: dict[str, str | None] = {}
     latest: dict[str, int] = {}
     for start in range(0, len(ids), _IDS_PER_REQUEST):
-        search = arxiv.Search(id_list=ids[start : start + _IDS_PER_REQUEST])
+        search = arxiv.Search(
+            id_list=ids[start : start + _IDS_PER_REQUEST],
+            max_results=_IDS_PER_REQUEST,
+        )
         for result in client.results(search):
             versioned = result.get_short_id()
             bare, version = versioned.rsplit("v", 1)

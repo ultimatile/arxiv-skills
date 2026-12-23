@@ -21,6 +21,18 @@ Entries = list[tuple[str, str | None]]
 Outcome = tuple[str, str, int]
 
 
+def api_answer(ids: list[str], entries: Entries) -> Entries:
+    """The ``entries`` the API returns for ``ids``: for a bare ID, the latest version."""
+
+    def split(entry: tuple[str, str | None]) -> tuple[str, int]:
+        bare, version = entry[0].rsplit("v", 1)
+        return bare, int(version)
+
+    latest = {split(e)[0]: e[0] for e in sorted(entries, key=split)}
+    returned = {latest.get(i, i) for i in ids}
+    return [entry for entry in entries if entry[0] in returned]
+
+
 @pytest.fixture
 def searches(monkeypatch: pytest.MonkeyPatch) -> list[arxiv.Search]:
     """The searches the script made. Any search fails until ``run`` answers it."""
@@ -56,8 +68,7 @@ def run(
                 searches.append(search)
                 return iter(
                     arxiv.Result(entry_id=f"http://arxiv.org/abs/{i}", doi=doi)
-                    for i, doi in entries
-                    if {i, i.rsplit("v", 1)[0]} & set(search.id_list)
+                    for i, doi in api_answer(search.id_list, entries)
                 )
 
             monkeypatch.setattr(arxiv.Client, "results", answer)
@@ -147,13 +158,16 @@ def test_an_id_without_an_entry_is_named_on_stderr(run: Run) -> None:
     )
 
 
-def test_a_paper_given_more_than_once_gets_a_line_each_time(run: Run) -> None:
+def test_a_paper_given_more_than_once_is_sent_once_and_gets_a_line_each_time(
+    run: Run, searches: list[arxiv.Search]
+) -> None:
     entries: Entries = [("math/0309136v1", "10.1/a")]
     assert run("math/0309136", "math.GT/0309136", "math/0309136", entries=entries) == (
         "math/0309136\t10.1/a\nmath.GT/0309136\t10.1/a\nmath/0309136\t10.1/a\n",
         "",
         0,
     )
+    assert searches[0].id_list == ["math/0309136"]
 
 
 @pytest.mark.parametrize("step", [1, -1])
@@ -163,6 +177,16 @@ def test_versions_of_one_paper_are_kept_apart(run: Run, step: int) -> None:
         "2409.03108\t10.1/v10\n2409.03108v9\t10.1/v9\n",
         "",
         0,
+    )
+
+
+def test_a_version_does_not_borrow_the_doi_of_another(run: Run) -> None:
+    entries: Entries = [("2409.03108v1", None), ("2409.03108v2", "10.1/a")]
+    ids = ["2409.03108", "2409.03108v1", "2409.03108v99"]
+    assert run(*ids, entries=entries) == (
+        "2409.03108\t10.1/a\n2409.03108v1\t\n2409.03108v99\t\n",
+        "Paper not found: 2409.03108v99\n",
+        1,
     )
 
 
