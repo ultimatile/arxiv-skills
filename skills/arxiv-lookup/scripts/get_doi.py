@@ -15,6 +15,10 @@ _ARXIV_ID = re.compile(
 # The API finds "math.GT/0309136" only as "math/0309136".
 _SUBJECT_CLASS = re.compile(r"\.[A-Za-z-]+(?=/)")
 
+# The IDs go into the URL, and the API rejects a URL with 330 of them. 100 is
+# also where arxiv.Search stops returning results by default.
+_IDS_PER_REQUEST = 100
+
 
 def get_dois(arxiv_ids: list[str]) -> dict[str, str | None]:
     """Map each ID that arXiv has an entry for to its journal DOI, or to None.
@@ -22,18 +26,21 @@ def get_dois(arxiv_ids: list[str]) -> dict[str, str | None]:
     An ID without a version gets the DOI of the latest version returned.
     """
     sent = {given: _SUBJECT_CLASS.sub("", given) for given in arxiv_ids}
-    # max_results defaults to 100, which would drop the rest without an error.
-    search = arxiv.Search(id_list=list(sent.values()), max_results=None)
+    ids = list(sent.values())
+    # One client for all requests, since it is what spaces them 3 seconds apart.
+    client = arxiv.Client()
     # Entries come back in an order of the API's own, each with its version.
     dois: dict[str, str | None] = {}
     latest: dict[str, int] = {}
-    for result in arxiv.Client().results(search):
-        versioned = result.get_short_id()
-        bare, version = versioned.rsplit("v", 1)
-        dois[versioned] = result.doi
-        if int(version) > latest.get(bare, 0):
-            latest[bare] = int(version)
-            dois[bare] = result.doi
+    for start in range(0, len(ids), _IDS_PER_REQUEST):
+        search = arxiv.Search(id_list=ids[start : start + _IDS_PER_REQUEST])
+        for result in client.results(search):
+            versioned = result.get_short_id()
+            bare, version = versioned.rsplit("v", 1)
+            dois[versioned] = result.doi
+            if int(version) > latest.get(bare, 0):
+                latest[bare] = int(version)
+                dois[bare] = result.doi
     return {given: dois[asked] for given, asked in sent.items() if asked in dois}
 
 

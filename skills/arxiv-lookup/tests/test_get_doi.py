@@ -41,16 +41,23 @@ def run(
 ) -> Callable[..., Outcome]:
     """Run the script on ``ids`` against ``entries``: stdout, stderr, exit code."""
 
+    clients: list[arxiv.Client] = []
+
     def _run(*ids: str, entries: Entries | None = None) -> Outcome:
+        clients.clear()
         if entries is not None:
 
             def answer(
-                _client: arxiv.Client, search: arxiv.Search
+                client: arxiv.Client, search: arxiv.Search
             ) -> Iterator[arxiv.Result]:
+                # The wait between requests is kept per client.
+                assert all(client is earlier for earlier in clients)
+                clients.append(client)
                 searches.append(search)
                 return iter(
                     arxiv.Result(entry_id=f"http://arxiv.org/abs/{i}", doi=doi)
                     for i, doi in entries
+                    if {i, i.rsplit("v", 1)[0]} & set(search.id_list)
                 )
 
             monkeypatch.setattr(arxiv.Client, "results", answer)
@@ -102,8 +109,24 @@ def test_several_ids_keep_their_order_in_one_request(
     )
     [search] = searches
     assert search.id_list == ids
-    # The default stops at 100 results without saying so.
-    assert search.max_results is None
+
+
+def test_many_ids_are_split_over_requests(
+    run: Run, searches: list[arxiv.Search]
+) -> None:
+    bare = [f"2401.{n:05d}" for n in range(1, 250)]
+    # An older version in the last request must not replace the first ID's DOI.
+    ids = [*bare, "2401.00001v1"]
+    entries: Entries = [(f"{i}v2", f"10.1/{i}") for i in bare]
+    entries.append(("2401.00001v1", "10.1/old"))
+    assert run(*ids, entries=entries) == (
+        "".join(f"{i}\t10.1/{i}\n" for i in bare) + "2401.00001v1\t10.1/old\n",
+        "",
+        0,
+    )
+    assert [len(search.id_list) for search in searches] == [100, 100, 50]
+    # A lower max_results would drop entries without an error.
+    assert all(search.max_results == 100 for search in searches)
 
 
 def test_an_id_without_a_doi_leaves_its_column_empty(run: Run) -> None:
