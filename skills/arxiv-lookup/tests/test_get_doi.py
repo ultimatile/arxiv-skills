@@ -124,10 +124,10 @@ def test_an_id_without_an_entry_is_named_on_stderr(run: Run) -> None:
     )
 
 
-def test_a_repeated_id_gets_a_line_each_time(run: Run) -> None:
-    entries: Entries = [("1207.7214v2", "10.1/a")]
-    assert run("1207.7214", "1207.7214", entries=entries) == (
-        "1207.7214\t10.1/a\n" * 2,
+def test_a_paper_given_more_than_once_gets_a_line_each_time(run: Run) -> None:
+    entries: Entries = [("math/0309136v1", "10.1/a")]
+    assert run("math/0309136", "math.GT/0309136", "math/0309136", entries=entries) == (
+        "math/0309136\t10.1/a\nmath.GT/0309136\t10.1/a\nmath/0309136\t10.1/a\n",
         "",
         0,
     )
@@ -186,9 +186,9 @@ def test_old_style_ids_are_sent_without_a_subject_class(
     ],
 )
 def test_a_malformed_argument_is_named_and_nothing_is_sent(run: Run, bad: str) -> None:
-    named = (f"Not an arXiv ID: {bad}\n", 1)
-    assert run(bad)[1:] == named
-    assert run("1207.7214", bad) == ("", *named)
+    rejected = ("", f"Not an arXiv ID: {bad}\n", 1)
+    assert run(bad) == rejected
+    assert run("1207.7214", bad) == rejected
 
 
 def test_no_argument_prints_the_usage(run: Run) -> None:
