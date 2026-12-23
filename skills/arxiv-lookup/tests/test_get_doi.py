@@ -10,6 +10,7 @@ The API is replaced by a list of entries, so no test reaches the network.
 import runpy
 import sys
 from collections.abc import Callable, Iterator
+from itertools import combinations
 from pathlib import Path
 
 import arxiv
@@ -125,13 +126,15 @@ def test_several_ids_keep_their_order_in_one_request(
 def test_many_ids_are_split_over_requests(
     run: Run, searches: list[arxiv.Search]
 ) -> None:
-    bare = [f"2401.{n:05d}" for n in range(1, 250)]
-    # An older version in the last request must not replace the first ID's DOI.
-    ids = [*bare, "2401.00001v1"]
+    bare = ["math/0309136", *(f"2401.{n:05d}" for n in range(1, 249))]
     entries: Entries = [(f"{i}v2", f"10.1/{i}") for i in bare]
+    # Sent in the last request, an older version must not replace the DOI that the
+    # first gave its bare ID, and a paper already sent must not be sent again.
     entries.append(("2401.00001v1", "10.1/old"))
+    ids = [*bare, "2401.00001v1", "math.GT/0309136"]
     assert run(*ids, entries=entries) == (
-        "".join(f"{i}\t10.1/{i}\n" for i in bare) + "2401.00001v1\t10.1/old\n",
+        "".join(f"{i}\t10.1/{i}\n" for i in bare)
+        + "2401.00001v1\t10.1/old\nmath.GT/0309136\t10.1/math/0309136\n",
         "",
         0,
     )
@@ -171,32 +174,27 @@ def test_a_paper_given_more_than_once_is_sent_once_and_gets_a_line_each_time(
 
 
 @pytest.mark.parametrize("step", [1, -1])
-def test_versions_of_one_paper_are_kept_apart(run: Run, step: int) -> None:
-    entries: Entries = [("2409.03108v9", "10.1/v9"), ("2409.03108v10", "10.1/v10")]
-    assert run("2409.03108", "2409.03108v9", entries=entries[::step]) == (
-        "2409.03108\t10.1/v10\n2409.03108v9\t10.1/v9\n",
-        "",
-        0,
-    )
-
-
-def test_a_version_does_not_borrow_the_doi_of_another(run: Run) -> None:
-    entries: Entries = [("2409.03108v1", None), ("2409.03108v2", "10.1/a")]
-    ids = ["2409.03108", "2409.03108v1", "2409.03108v99"]
-    assert run(*ids, entries=entries) == (
-        "2409.03108\t10.1/a\n2409.03108v1\t\n2409.03108v99\t\n",
-        "Paper not found: 2409.03108v99\n",
-        1,
-    )
-
-
-def test_a_bare_id_and_its_latest_version_share_one_entry(run: Run) -> None:
-    entries: Entries = [("1207.7214v2", "10.1/a")]
-    assert run("1207.7214", "1207.7214v2", entries=entries) == (
-        "1207.7214\t10.1/a\n1207.7214v2\t10.1/a\n",
-        "",
-        0,
-    )
+@pytest.mark.parametrize("v9", ["10.1/v9", None])
+@pytest.mark.parametrize("v10", ["10.1/v10", None])
+def test_each_version_gets_its_own_doi(
+    run: Run, v9: str | None, v10: str | None, step: int
+) -> None:
+    """Every selection of the IDs below, with every mix of versions that have a DOI."""
+    entries: Entries = [("2409.03108v9", v9), ("2409.03108v10", v10)]
+    dois = {"2409.03108": v10, "2409.03108v9": v9, "2409.03108v10": v10}
+    known = [*dois, "2409.03108v11", "2409.99999"]
+    for size in range(1, len(known) + 1):
+        for ids in combinations(known, size):
+            found = [dois.get(i) or "" for i in ids]
+            err = "".join(f"Paper not found: {i}\n" for i in ids if i not in dois)
+            if size > 1:
+                out = "".join(f"{i}\t{doi}\n" for i, doi in zip(ids, found))
+            else:
+                out = f"{found[0]}\n" if found[0] else ""
+                if not found[0] and not err:
+                    err = f"No journal DOI found for {ids[0]}\n"
+            expected = (out, err, 0 if all(found) else 1)
+            assert run(*ids, entries=entries[::step]) == expected
 
 
 @pytest.mark.parametrize(
@@ -233,9 +231,13 @@ def test_old_style_ids_are_sent_without_a_subject_class(
     ],
 )
 def test_a_malformed_argument_is_named_and_nothing_is_sent(run: Run, bad: str) -> None:
-    rejected = ("", f"Not an arXiv ID: {bad}\n", 1)
-    assert run(bad) == rejected
-    assert run("1207.7214", bad) == rejected
+    named = f"Not an arXiv ID: {bad}\n"
+    assert run(bad) == ("", named, 1)
+    assert run("1207.7214", bad, "junk") == (
+        "",
+        f"{named}Not an arXiv ID: junk\n",
+        1,
+    )
 
 
 def test_no_argument_prints_the_usage(run: Run) -> None:

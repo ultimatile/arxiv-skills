@@ -20,7 +20,7 @@ uv run --no-project --with arxiv "SKILL_DIR/scripts/get_doi.py" <arxiv_id> [<arx
 ```
 
 - For the DOIs of several papers, pass all their IDs to one run
-- Give each ID bare, as in `1207.7214` or `hep-th/9711200`, without an `arXiv:` prefix or a URL
+- Write each ID as in `1207.7214` or `hep-th/9711200`: no `arXiv:` prefix, no URL, and no version suffix, since an older version can lack the DOI
 - With one ID: prints the journal DOI (exit 0), or an error on stderr (exit 1) if there is none
 - With several IDs: prints one `arxiv_id\tdoi` line per ID, in the order given. The DOI is empty if the paper has none or was not found, and each paper not found is named on stderr. Exits 1 if any DOI is empty; the DOIs printed are still valid
 - This is the **journal-assigned DOI**, not the arXiv-assigned DOI (`10.48550/arXiv.{id}`)
